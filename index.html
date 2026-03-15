@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>婚嫁吉日历 2026–2027</title>
+
   <script src="https://cdn.jsdelivr.net/npm/lunar-javascript/lunar.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -27,43 +28,7 @@
       z-index: 10;
     }
     header h1 { font-size: 18px; font-weight: 700; flex: 1; }
-    .ics-btn {
-      padding: 7px 14px;
-      background: #007aff;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-size: 14px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .ics-btn:hover { background: #0066d6; }
-    #icsStatus {
-      font-size: 12px;
-      color: #34c759;
-      white-space: nowrap;
-      display: none;
-    }
-
-    /* ── Tabs ── */
-    .tab-bar {
-      background: white;
-      border-bottom: 1px solid #e5e5ea;
-      display: flex;
-      padding: 0 20px;
-      gap: 4px;
-    }
-    .tab-btn {
-      padding: 10px 20px;
-      border: none;
-      background: none;
-      font-size: 15px;
-      cursor: pointer;
-      color: #8e8e93;
-      border-bottom: 2.5px solid transparent;
-      margin-bottom: -1px;
-    }
-    .tab-btn.active { color: #007aff; border-bottom-color: #007aff; font-weight: 600; }
+    .subtitle { font-size: 12px; color: #8e8e93; font-weight: 400; margin-top: 2px; }
 
     /* ── Legend ── */
     .legend {
@@ -146,6 +111,22 @@
     .day-lun  { font-size: 9px; line-height: 1; margin-top: 2px; color: #8e8e93; }
     .day.yi .day-lun { color: #28a745; }
     .day.ji .day-lun { color: #d0362a; }
+    .day.ji .ji-cross {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .day.ji .ji-cross::before,
+    .day.ji .ji-cross::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 70%; height: 2px;
+      background: rgba(208,54,42,.55);
+      border-radius: 1px;
+    }
+    .day.ji .ji-cross::before { transform: translate(-50%,-50%) rotate(45deg); }
+    .day.ji .ji-cross::after  { transform: translate(-50%,-50%) rotate(-45deg); }
 
     /* ── Modal ── */
     .overlay {
@@ -211,16 +192,11 @@
 <body>
 
 <header>
-  <h1>婚嫁吉日历</h1>
-  <span id="icsStatus">✓ 日历已导入</span>
-  <button class="ics-btn" onclick="document.getElementById('icsFile').click()">导入 ICS 日历</button>
-  <input type="file" id="icsFile" accept=".ics" style="display:none" onchange="handleICS(event)">
+  <div>
+    <h1>婚嫁吉日历</h1>
+    <div class="subtitle">上海石头制作</div>
+  </div>
 </header>
-
-<div class="tab-bar">
-  <button class="tab-btn active" id="tab2026" onclick="switchYear(2026)">2026 年</button>
-  <button class="tab-btn"        id="tab2027" onclick="switchYear(2027)">2027 年</button>
-</div>
 
 <div class="legend">
   <div class="legend-item">
@@ -231,9 +207,6 @@
   </div>
   <div class="legend-item">
     <div class="legend-swatch" style="background:#f2f2f7"></div>无特别宜忌
-  </div>
-  <div class="legend-item" style="margin-left:auto">
-    <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#007aff;margin-right:4px"></span>有日历事件
   </div>
 </div>
 
@@ -250,99 +223,9 @@
 // ──────────────────────────────────────────
 //  State
 // ──────────────────────────────────────────
-let icsEvents = {};   // { "YYYY-MM-DD": [{title, time}, ...] }
-let activeYear = 2026;
-
 const WEEKDAY_LABELS = ['一','二','三','四','五','六','日'];
 const MONTH_NAMES    = ['一月','二月','三月','四月','五月','六月',
                         '七月','八月','九月','十月','十一月','十二月'];
-
-// ──────────────────────────────────────────
-//  ICS parser
-// ──────────────────────────────────────────
-function handleICS(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    parseICS(ev.target.result);
-    renderYear(activeYear);
-    const el = document.getElementById('icsStatus');
-    el.textContent = `✓ 已导入 ${Object.values(icsEvents).flat().length} 个事件`;
-    el.style.display = 'block';
-  };
-  reader.readAsText(file, 'UTF-8');
-  // reset so same file can be re-imported
-  e.target.value = '';
-}
-
-function unfoldICS(text) {
-  // ICS line-folding: CRLF + space/tab = continuation
-  return text.replace(/\r\n([ \t])/g, '$1').replace(/\r\n/g, '\n');
-}
-
-function parseICS(raw) {
-  icsEvents = {};
-  const lines = unfoldICS(raw).split('\n');
-  let inEvent = false;
-  let ev = {};
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed === 'BEGIN:VEVENT') { inEvent = true; ev = {}; continue; }
-    if (trimmed === 'END:VEVENT') {
-      if (ev.date) {
-        if (!icsEvents[ev.date]) icsEvents[ev.date] = [];
-        icsEvents[ev.date].push({ title: ev.title || '(无标题)', time: ev.time || null });
-      }
-      inEvent = false; continue;
-    }
-    if (!inEvent) continue;
-
-    // Split on first colon (property name may contain ;PARAM=val)
-    const colonIdx = trimmed.indexOf(':');
-    if (colonIdx < 0) continue;
-    const prop  = trimmed.slice(0, colonIdx).toUpperCase();
-    const value = trimmed.slice(colonIdx + 1);
-
-    if (prop === 'SUMMARY') {
-      ev.title = value;
-    } else if (prop.startsWith('DTSTART')) {
-      const d = extractDate(value);
-      if (d) { ev.date = d.date; ev.time = d.time; }
-    }
-  }
-}
-
-function extractDate(value) {
-  // VALUE=DATE: 20260115  →  all-day
-  // With time:  20260115T103000[Z]
-  const digits = value.replace(/[^0-9T]/g, '');
-  if (digits.length < 8) return null;
-  const y = digits.slice(0, 4);
-  const m = digits.slice(4, 6);
-  const d = digits.slice(6, 8);
-  let time = null;
-  if (digits.length >= 13 && digits[8] === 'T') {
-    // Convert from UTC if ends with Z — basic offset for CST (+8)
-    if (value.endsWith('Z')) {
-      const utcH = parseInt(digits.slice(9, 11), 10);
-      const utcMin = parseInt(digits.slice(11, 13), 10);
-      const utcDate = new Date(Date.UTC(+y, +m - 1, +d, utcH, utcMin));
-      utcDate.setHours(utcDate.getHours() + 8); // CST
-      const ly = utcDate.getFullYear();
-      const lm = String(utcDate.getMonth() + 1).padStart(2, '0');
-      const ld = String(utcDate.getDate()).padStart(2, '0');
-      const lh = String(utcDate.getHours()).padStart(2, '0');
-      const lmin = String(utcDate.getMinutes()).padStart(2, '0');
-      return { date: `${ly}-${lm}-${ld}`, time: `${lh}:${lmin}` };
-    }
-    const h   = digits.slice(9, 11);
-    const min = digits.slice(11, 13);
-    time = `${h}:${min}`;
-  }
-  return { date: `${y}-${m}-${d}`, time };
-}
 
 // ──────────────────────────────────────────
 //  Lunar helpers
@@ -362,14 +245,19 @@ function getLunarInfo(y, m, d) {
 }
 
 // ──────────────────────────────────────────
-//  Render calendar
+//  Render calendar (Sep 2026 – Sep 2027)
 // ──────────────────────────────────────────
-function renderYear(year) {
+function renderCalendar() {
   const container = document.getElementById('calContainer');
   container.innerHTML = '';
   const today = new Date();
 
-  for (let month = 1; month <= 12; month++) {
+  // Generate months from Sep 2026 (9) to Sep 2027 (9)
+  const months = [];
+  for (let m = 9; m <= 12; m++) months.push([2026, m]);
+  for (let m = 1; m <= 9; m++)  months.push([2027, m]);
+
+  for (const [year, month] of months) {
     const card = document.createElement('div');
     card.className = 'month-card';
 
@@ -424,7 +312,7 @@ function renderYear(year) {
 
     card.appendChild(grid);
     container.appendChild(card);
-  }
+  } // end months loop
 }
 
 function buildDayCell(y, m, d, faded, isToday) {
@@ -432,13 +320,11 @@ function buildDayCell(y, m, d, faded, isToday) {
   cell.className = 'day' + (faded ? ' faded' : '');
 
   const info    = getLunarInfo(y, m, d);
-  const dateKey = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 
   if (!faded) {
     if      (info.isYi) cell.classList.add('yi');
     else if (info.isJi) cell.classList.add('ji');
     if (isToday) cell.classList.add('today');
-    if (icsEvents[dateKey]?.length) cell.classList.add('has-event');
     cell.onclick = () => openDetail(y, m, d);
   }
 
@@ -452,6 +338,11 @@ function buildDayCell(y, m, d, faded, isToday) {
 
   cell.appendChild(numEl);
   cell.appendChild(lunEl);
+  if (!faded && info.isJi) {
+    const cross = document.createElement('div');
+    cross.className = 'ji-cross';
+    cell.appendChild(cross);
+  }
   return cell;
 }
 
@@ -460,8 +351,6 @@ function buildDayCell(y, m, d, faded, isToday) {
 // ──────────────────────────────────────────
 function openDetail(y, m, d) {
   const info    = getLunarInfo(y, m, d);
-  const dateKey = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-  const events  = icsEvents[dateKey] || [];
   const wday    = WEEKDAY_LABELS[(new Date(y, m - 1, d).getDay() + 6) % 7];
 
   let html = `
@@ -494,16 +383,6 @@ function openDetail(y, m, d) {
     html += `<p class="no-yi-ji" style="margin-top:8px">该日无特别宜忌记载。</p>`;
   }
 
-  if (events.length) {
-    html += `<div class="section-title ev-t" style="margin-top:16px">日历事件</div>`;
-    events.forEach(ev => {
-      html += `<div class="event-row">
-        <div class="event-name">${escHtml(ev.title)}</div>
-        ${ev.time ? `<div class="event-time">${ev.time}</div>` : ''}
-      </div>`;
-    });
-  }
-
   document.getElementById('modalBody').innerHTML = html;
   document.getElementById('overlay').classList.add('open');
 }
@@ -515,18 +394,8 @@ function escHtml(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-// ──────────────────────────────────────────
-//  Year tabs
-// ──────────────────────────────────────────
-function switchYear(year) {
-  activeYear = year;
-  document.getElementById('tab2026').classList.toggle('active', year === 2026);
-  document.getElementById('tab2027').classList.toggle('active', year === 2027);
-  renderYear(year);
-}
-
 // ── Initial render ──
-renderYear(2026);
+renderCalendar();
 </script>
 </body>
 </html>
